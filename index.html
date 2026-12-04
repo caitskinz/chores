@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Standen Chores</title>
+    <title>Tubby Chores</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="https://fonts.googleapis.com/css2?family=Paytone+One&family=Nunito:wght@400;600;700;800&display=swap"
         rel="stylesheet">
@@ -31,7 +31,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: linear-gradient(135deg, #ffe0f7 0%, #e8d5ff 35%, #c9e8ff 70%, #d0fff3 100%);
+            background: linear-gradient(135deg, #efe0fa 0%, #e2f5d8 35%, #fff6cc 70%, #ffe0dc 100%);
             background-attachment: fixed;
             font-family: Calibri, 'Trebuchet MS', sans-serif;
         }
@@ -100,7 +100,7 @@
         }
 
         h1 span {
-            background: linear-gradient(135deg, var(--pink) 0%, var(--periwinkle) 100%);
+            background: linear-gradient(90deg, #7b3fa0 0%, #3e9b2a 35%, #e0b800 65%, #e53935 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -227,7 +227,7 @@
             font-size: 1.15em;
             letter-spacing: 1px;
             color: #fff;
-            background: linear-gradient(135deg, var(--violet) 0%, var(--pink) 100%);
+            background: linear-gradient(90deg, #7b3fa0 0%, #3e9b2a 35%, #e0b800 65%, #e53935 100%);
             border: none;
             border-radius: 14px;
             cursor: pointer;
@@ -357,6 +357,26 @@
             margin: 4px 0;
         }
 
+        /* Four-row wheels: every row is visible, so no fades or single highlight bar */
+        .wheel::before,
+        .wheel::after,
+        .wheel-highlight {
+            display: none;
+        }
+
+        .item {
+            box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .item img,
+        .result-name img {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            object-fit: cover;
+            vertical-align: middle;
+        }
+
         @media (max-width: 480px) {
             .card {
                 padding: 24px 16px 24px;
@@ -393,7 +413,8 @@
     <div class="card">
         <header>
             <div class="emoji-row">🧹✨🧴</div>
-            <h1>Standen <span>Chores</span></h1>
+            <h1>Tubby <span>Chores</span></h1>
+            <div class="subtitle" id="flatmateList"></div>
         </header>
 
         <div class="machine">
@@ -427,23 +448,30 @@
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
     <script>
-        const flatmates = ["Hannah", "Grace", "Caitlin"];
-        const chores = ["Kitchen", "Vacuuming", "Bathroom"];
+        // Keep these two lists the same length so everyone gets exactly one chore
+        const flatmates = ["Hannah", "Grace", "Caitlin", "Jasmin"];
+        const chores = ["Kitchen", "Vacuuming", "Mopping", "Bathroom"];
 
-        const nameEmoji = { Hannah: "👩🏻", Grace: "👩🏻‍🦰", Caitlin: "👩🏻" };
-        const choreEmoji = { Kitchen: "🍳", Vacuuming: "🌀", Bathroom: "🚿" };
+        const nameEmoji = { Hannah: "👩🏻", Grace: "👩🏻‍🦰", Caitlin: "👩🏻", Jasmin: "👩🏻" };
+
+        // Optional pictures: put an image link (or a file name next to this page) in the quotes
+        // and it replaces that person's emoji, e.g. Hannah: "hannah.jpg"
+        const nameImage = { Hannah: "", Grace: "", Caitlin: "", Jasmin: "" };
+        const choreEmoji = { Kitchen: "🍳", Vacuuming: "🌀", Mopping: "🪣", Bathroom: "🚿" };
 
         // Cohesive palette — each chore/name gets a gradient pill
         const chorePalette = {
-            Kitchen: { bg: "linear-gradient(135deg,#6c3fc5,#9b6edf)", text: "#fff" },
-            Vacuuming: { bg: "linear-gradient(135deg,#e040a0,#f07060)", text: "#fff" },
-            Bathroom: { bg: "linear-gradient(135deg,#3a6ef7,#7b8ef7)", text: "#fff" },
+            Kitchen: { bg: "linear-gradient(135deg,#7b3fa0,#a066c4)", text: "#fff" },
+            Vacuuming: { bg: "linear-gradient(135deg,#3e9b2a,#62bd47)", text: "#fff" },
+            Bathroom: { bg: "linear-gradient(135deg,#d62f2b,#f0605a)", text: "#fff" },
+            Mopping: { bg: "linear-gradient(135deg,#f5c800,#ffe14d)", text: "#3a2a00" },
         };
         // Name reels use matching accent colors
         const namePalette = {
-            Hannah: { bg: "#6c3fc5" },
-            Grace: { bg: "#e040a0" },
-            Caitlin: { bg: "#3a6ef7" },
+            Hannah: { bg: "#7b3fa0", text: "#fff" },
+            Grace: { bg: "#d62f2b", text: "#fff" },
+            Caitlin: { bg: "#f5c800", text: "#3a2a00" },
+            Jasmin: { bg: "#3e9b2a", text: "#fff" },
         };
 
         const nameReel = document.getElementById("nameReel");
@@ -452,7 +480,23 @@
         const resultsDiv = document.getElementById("results");
         const spinBtn = document.getElementById("spinBtn");
 
-        const TOTAL_ITEMS = 54; // multiple of 3
+        // Must be a multiple of the number of flatmates so the reel lands on the right item
+        const TOTAL_ITEMS = flatmates.length * 14;
+
+        if (flatmates.length !== chores.length) {
+            console.warn("Flatmates and chores lists are different lengths — some chores will double up.");
+        }
+
+        function iconFor(val, emojiMap) {
+            const img = nameImage[val];
+            if (img) {
+                const el = document.createElement("img");
+                el.src = img;
+                el.alt = "";
+                return el;
+            }
+            return document.createTextNode(emojiMap[val] || '');
+        }
 
         function populateReel(reel, items, paletteMap, emojiMap) {
             reel.innerHTML = '';
@@ -460,8 +504,10 @@
                 const val = items[i % items.length];
                 const div = document.createElement("div");
                 div.className = "item";
-                div.textContent = (emojiMap[val] || '') + ' ' + val;
+                div.appendChild(iconFor(val, emojiMap));
+                div.appendChild(document.createTextNode(' ' + val));
                 div.style.background = paletteMap[val]?.bg || paletteMap[val] || 'transparent';
+                div.style.color = paletteMap[val]?.text || '#fff';
                 reel.appendChild(div);
             }
         }
@@ -498,13 +544,11 @@
             populateReel(choreReel, shuffledChores, chorePalette, choreEmoji);
 
             const itemH = getItemHeight(nameReel);
-            const wheelH = getWheelHeight(nameReel);
-            const midRow = Math.floor(wheelH / itemH / 2); // center visible slot index
 
-            // We want to land on the LAST occurrence of index 0 item, minus the center offset
-            const targetRow = TOTAL_ITEMS - flatmates.length + 0; // land on first shuffled item
-            const nameOffset = Math.max(0, (targetRow - midRow) * itemH);
-            const choreOffset = Math.max(0, (targetRow - midRow) * itemH);
+            // Land on the last full set: each visible row then pairs a person with their chore
+            const targetRow = TOTAL_ITEMS - flatmates.length;
+            const nameOffset = targetRow * itemH;
+            const choreOffset = targetRow * itemH;
 
             nameReel.style.transition = 'none';
             choreReel.style.transition = 'none';
@@ -531,16 +575,16 @@
                     const li = document.createElement('li');
                     li.className = 'result-card';
                     li.innerHTML = `
-          <span class="result-name">${nameEmoji[name] || ''} ${name}</span>
+          <span class="result-name">${nameImage[name] ? `<img src="${nameImage[name]}" alt="">` : (nameEmoji[name] || '')} ${name}</span>
           <span class="result-arrow">→</span>
-          <span class="result-chore" style="background:${palette.bg};">${choreEmoji[chore] || ''} ${chore}</span>
+          <span class="result-chore" style="background:${palette.bg};color:${palette.text};">${choreEmoji[chore] || ''} ${chore}</span>
         `;
                     resultsList.appendChild(li);
                 });
 
                 resultsDiv.classList.add('visible');
 
-                confetti({ particleCount: 180, spread: 90, origin: { y: 0.55 }, colors: ['#9b6edf', '#e040a0', '#7b8ef7', '#6fe6c0'] });
+                if (typeof confetti === 'function') confetti({ particleCount: 180, spread: 90, origin: { y: 0.55 }, colors: ['#7b3fa0', '#3e9b2a', '#f5c800', '#d62f2b'] });
 
                 spinBtn.disabled = false;
                 spinBtn.textContent = '🎰 Spin Again!';
@@ -548,8 +592,20 @@
         }
 
         // Init
+        document.getElementById("flatmateList").textContent = flatmates.join(" · ");
         populateReel(nameReel, flatmates, namePalette, nameEmoji);
         populateReel(choreReel, chores, chorePalette, choreEmoji);
+
+        // Size both wheels to show exactly one row per flatmate
+        function sizeWheels() {
+            const itemH = getItemHeight(nameReel);
+            const rows = flatmates.length;
+            document.querySelectorAll('.wheel').forEach(w => {
+                w.style.height = (itemH * rows + 6) + 'px'; // +6 for the 3px border top and bottom
+            });
+        }
+        sizeWheels();
+        window.addEventListener('resize', sizeWheels);
     </script>
 </body>
 
